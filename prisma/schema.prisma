@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum RoomStatus {
+  AVAILABLE
+  BOOKED
+  MAINTENANCE
+}
+
+enum BookingType {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum BookingStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  CHANGED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+}
+
+enum PaymentStatus {
+  PAID
+  UNPAID
+  PARTIALLY_PAID
+}
+
+enum ExpenseCategory {
+  ELECTRICITY
+  WATER
+  INTERNET
+  MAINTENANCE
+  CLEANING
+  FURNITURE
+  SALARIES
+  SUPPLIES
+  OTHER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(EMPLOYEE)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("users")
+}
+
+model Location {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now()) @map("created_at")
+  rooms     Room[]
+  expenses  Expense[]
+
+  @@map("locations")
+}
+
+model Room {
+  id           String     @id @default(cuid())
+  roomNumber   String     @map("room_number")
+  locationId   String     @map("location_id")
+  dailyPrice   Float      @map("daily_price")
+  weeklyPrice  Float      @map("weekly_price")
+  monthlyPrice Float      @map("monthly_price")
+  description  String?
+  status       RoomStatus @default(AVAILABLE)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  location Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+  expenses Expense[]
+
+  @@unique([locationId, roomNumber])
+  @@map("rooms")
+}
+
+model Customer {
+  id         String    @id @default(cuid())
+  name       String
+  phone      String
+  nationalId String?   @map("national_id")
+  notes      String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  bookings   Booking[]
+
+  @@index([phone])
+  @@index([name])
+  @@map("customers")
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  bookingNumber String        @unique @map("booking_number")
+  customerId    String        @map("customer_id")
+  roomId        String        @map("room_id")
+  bookingType   BookingType   @map("booking_type")
+  startDate     DateTime      @map("start_date")
+  endDate       DateTime      @map("end_date")
+  totalAmount   Float         @map("total_amount")
+  paymentMethod PaymentMethod @default(CARD) @map("payment_method")
+  paymentStatus PaymentStatus @default(PAID) @map("payment_status")
+  bookingStatus BookingStatus @default(ACTIVE) @map("booking_status")
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  room     Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([bookingStatus])
+  @@map("bookings")
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  title       String
+  category    ExpenseCategory
+  amount      Float
+  expenseDate DateTime        @map("expense_date")
+  locationId  String?         @map("location_id")
+  roomId      String?         @map("room_id")
+  notes       String?
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  room     Room?     @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@map("expenses")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  bookingId     String        @map("booking_id")
+  amount        Float
+  paymentMethod PaymentMethod @map("payment_method")
+  paymentStatus PaymentStatus @map("payment_status")
+  paymentDate   DateTime      @default(now()) @map("payment_date")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
